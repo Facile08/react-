@@ -4,11 +4,10 @@ import viteLogo from "/vite.svg";
 import "./App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Home } from "./pages/Home";
-import {About} from "./pages/About";
-import {Registration} from "./pages/Registration";
+import { About } from "./pages/About";
+import { Registration } from "./pages/Registration";
 import { Header } from "./components/Header";
 import { Footer } from "./components/Footer";
-
 
 function App() {
   const [count, setCount] = useState(0);
@@ -16,14 +15,13 @@ function App() {
   return (
     <>
       <BrowserRouter>
-      <Header/>
+        <Header />
         <Routes>
-          <Route path='/' element={<Home/>}/>
-          <Route path='/About' element={<About/>}/>
-          <Route path='/Registration' element={<Registration/>}/>
+          <Route path='/' element={<Home />} />
+          <Route path='/About' element={<About />} />
+          <Route path='/Registration' element={<Registration />} />
         </Routes>
       </BrowserRouter>
-      <h1 class></h1>
     </>
   );
 }

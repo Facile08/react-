@@ -1,175 +1,226 @@
 import React, { useState } from "react";
-import { Button } from "../components/Button/Button";
-import { Input } from "../components/Input/Input";
-import { Text } from "../components/Text/Text";
+import { useNavigate } from "react-router-dom";
 
 export const Registration = () => {
-  // Состояния для хранения значений полей
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: "",
+    surname: "",
+    phone: "",
     email: "",
     password: "",
-    confirmPassword: ""
+    confirmPassword: "",
+    role: "user"
   });
+  
+  const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState("");
+  const [isLogin, setIsLogin] = useState(false);
 
-  const [errors, setErrors] = useState({
-    name: "",
-    email: "",
-    password: "",
-    confirmPassword: ""
-  });
-
-  // Обработчик изменения полей ввода
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData({
-      ...formData,
-      [name]: value
-    });
-    // Очищаем ошибку при вводе
-    if (errors[name]) {
-      setErrors({
-        ...errors,
-        [name]: ""
-      });
-    }
-  };
-
-  // Валидация формы
   const validateForm = () => {
-    let newErrors = {};
-    let isValid = true;
-
-    if (!formData.name.trim()) {
-      newErrors.name = "Имя обязательно для заполнения";
-      isValid = false;
+    const newErrors = {};
+    if (!isLogin) {
+      if (!formData.name.trim()) newErrors.name = "Введите имя";
+      if (!formData.surname.trim()) newErrors.surname = "Введите фамилию";
+      if (!formData.phone.trim()) newErrors.phone = "Введите телефон";
+      else if (!/^\+?[0-9]{10,12}$/.test(formData.phone.replace(/\s/g, ''))) newErrors.phone = "Введите корректный телефон";
+      if (formData.password !== formData.confirmPassword) newErrors.confirmPassword = "Пароли не совпадают";
     }
-
-    if (!formData.email.trim()) {
-      newErrors.email = "Email обязателен для заполнения";
-      isValid = false;
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = "Введите корректный email";
-      isValid = false;
-    }
-
-    if (!formData.password) {
-      newErrors.password = "Пароль обязателен для заполнения";
-      isValid = false;
-    } else if (formData.password.length < 6) {
-      newErrors.password = "Пароль должен быть не менее 6 символов";
-      isValid = false;
-    }
-
-    if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = "Пароли не совпадают";
-      isValid = false;
-    }
-
+    
+    if (!formData.email.trim()) newErrors.email = "Введите email";
+    else if (!/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = "Введите корректный email";
+    
+    if (!formData.password) newErrors.password = "Введите пароль";
+    else if (formData.password.length < 4) newErrors.password = "Пароль минимум 4 символа";
+    
     setErrors(newErrors);
-    return isValid;
+    return Object.keys(newErrors).length === 0;
   };
 
-  // Обработчик отправки формы
-  const handleSubmit = () => {
-    if (validateForm()) {
-      console.log("Форма отправлена:", formData);
-      alert("Регистрация успешна!");
-      // Здесь можно отправить данные на сервер
+  const handleSubmit = async () => {
+    if (!validateForm()) return;
+    
+    const url = isLogin 
+      ? "http://localhost:5000/api/auth/login"
+      : "http://localhost:5000/api/auth/register";
+    
+    const data = isLogin 
+      ? { email: formData.email, password: formData.password }
+      : { 
+          name: formData.name, 
+          surname: formData.surname, 
+          phone: formData.phone, 
+          email: formData.email, 
+          password: formData.password, 
+          role: formData.role 
+        };
+    
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      
+      const result = await response.json();
+      
+      if (response.ok) {
+        if (result.user) {
+          localStorage.setItem("user", JSON.stringify(result.user));
+        }
+        alert(isLogin ? "Добро пожаловать!" : "Регистрация успешна!");
+        navigate("/");
+      } else {
+        setServerError(result.message);
+      }
+    } catch (error) {
+      setServerError("Ошибка соединения с сервером");
     }
-  };
-
-  // Обработчик сброса формы
-  const handleReset = () => {
-    setFormData({
-      name: "",
-      email: "",
-      password: "",
-      confirmPassword: ""
-    });
-    setErrors({});
-    console.log("Форма очищена");
   };
 
   return (
-    <div className="p-8 max-w-2xl mx-auto">
-      <Text as="h1" size="3xl" weight="bold" color="amber-700">
-        Добро пожаловать!
-      </Text>
+    <div style={{ 
+      maxWidth: "500px", 
+      margin: "50px auto", 
+      padding: "30px", 
+      backgroundColor: "white", 
+      borderRadius: "12px", 
+      boxShadow: "0 0 10px rgba(0,0,0,0.1)",
+      color: "#333"
+    }}>
+      <h2 style={{ textAlign: "center", marginBottom: "20px", color: "#333" }}>{isLogin ? "Вход" : "Регистрация"}</h2>
       
-      <Text as="h2" size="xl" weight="semibold" className="mt-4">
-        Форма регистрации
-      </Text>
+      {serverError && <div style={{ backgroundColor: "#ffebee", color: "#c62828", padding: "10px", borderRadius: "6px", marginBottom: "15px" }}>{serverError}</div>}
       
-      <div className="max-w-md mt-6">
-        <Input 
-          name="name"
-          label="Имя"
-          placeholder="Введите ваше имя"
-          value={formData.name}
-          onChange={handleInputChange}
-          required
-          error={errors.name}
-        />
-        
-        <Input 
-          type="email"
-          name="email"
-          label="Email"
-          placeholder="example@mail.com"
-          value={formData.email}
-          onChange={handleInputChange}
-          required
-          error={errors.email}
-        />
-
-        <Input 
-          type="password"
-          name="password"
-          label="Пароль"
-          placeholder="Введите пароль"
-          value={formData.password}
-          onChange={handleInputChange}
-          required
-          error={errors.password}
-        />
-
-        <Input 
-          type="password"
-          name="confirmPassword"
-          label="Подтверждение пароля"
-          placeholder="Повторите пароль"
-          value={formData.confirmPassword}
-          onChange={handleInputChange}
-          required
-          error={errors.confirmPassword}
-        />
-        
-        <div className="flex gap-4 mt-6">
-          <Button 
-            size="large" 
-            color="primary" 
-            title="Зарегистрироваться"
-            onClick={handleSubmit}
+      {!isLogin && (
+        <>
+          <label style={{ display: "block", marginBottom: "5px", color: "#333", fontWeight: "500" }}>Имя *</label>
+          <input 
+            type="text" 
+            placeholder="Введите имя" 
+            value={formData.name} 
+            onChange={(e) => setFormData({...formData, name: e.target.value})} 
+            style={inputStyle} 
           />
-          <Button 
-            size="large" 
-            color="secondary" 
-            title="Очистить"
-            onClick={handleReset}
+          {errors.name && <div style={errorStyle}>{errors.name}</div>}
+          
+          <label style={{ display: "block", marginBottom: "5px", color: "#333", fontWeight: "500" }}>Фамилия *</label>
+          <input 
+            type="text" 
+            placeholder="Введите фамилию" 
+            value={formData.surname} 
+            onChange={(e) => setFormData({...formData, surname: e.target.value})} 
+            style={inputStyle} 
           />
-        </div>
-
-        {/* Отображение текущих данных (для отладки) */}
-        <div className="mt-8 p-4 bg-gray-100 rounded-lg">
-          <Text as="h3" size="lg" weight="semibold">
-            Введенные данные:
-          </Text>
-          <pre className="mt-2 text-sm">
-            {JSON.stringify(formData, null, 2)}
-          </pre>
-        </div>
-      </div>
+          {errors.surname && <div style={errorStyle}>{errors.surname}</div>}
+          
+          <label style={{ display: "block", marginBottom: "5px", color: "#333", fontWeight: "500" }}>Телефон *</label>
+          <input 
+            type="tel" 
+            placeholder="+7XXX XXX XX XX" 
+            value={formData.phone} 
+            onChange={(e) => setFormData({...formData, phone: e.target.value})} 
+            style={inputStyle} 
+          />
+          {errors.phone && <div style={errorStyle}>{errors.phone}</div>}
+          
+          <label style={{ display: "block", marginBottom: "5px", color: "#333", fontWeight: "500" }}>Роль *</label>
+          <select 
+            value={formData.role} 
+            onChange={(e) => setFormData({...formData, role: e.target.value})} 
+            style={inputStyle}
+          >
+            <option value="user">Пользователь</option>
+            <option value="admin">Администратор</option>
+          </select>
+        </>
+      )}
+      
+      <label style={{ display: "block", marginBottom: "5px", color: "#333", fontWeight: "500" }}>Email *</label>
+      <input 
+        type="email" 
+        placeholder="example@mail.com" 
+        value={formData.email} 
+        onChange={(e) => setFormData({...formData, email: e.target.value})} 
+        style={inputStyle} 
+      />
+      {errors.email && <div style={errorStyle}>{errors.email}</div>}
+      
+      <label style={{ display: "block", marginBottom: "5px", color: "#333", fontWeight: "500" }}>Пароль *</label>
+      <input 
+        type="password" 
+        placeholder="Минимум 4 символа" 
+        value={formData.password} 
+        onChange={(e) => setFormData({...formData, password: e.target.value})} 
+        style={inputStyle} 
+      />
+      {errors.password && <div style={errorStyle}>{errors.password}</div>}
+      
+      {!isLogin && (
+        <>
+          <label style={{ display: "block", marginBottom: "5px", color: "#333", fontWeight: "500" }}>Подтверждение пароля *</label>
+          <input 
+            type="password" 
+            placeholder="Повторите пароль" 
+            value={formData.confirmPassword} 
+            onChange={(e) => setFormData({...formData, confirmPassword: e.target.value})} 
+            style={inputStyle} 
+          />
+          {errors.confirmPassword && <div style={errorStyle}>{errors.confirmPassword}</div>}
+        </>
+      )}
+      
+      <button 
+        onClick={handleSubmit} 
+        style={{ 
+          width: "100%", 
+          padding: "12px", 
+          backgroundColor: "#4CAF50", 
+          color: "white", 
+          border: "none", 
+          borderRadius: "6px", 
+          cursor: "pointer", 
+          fontSize: "16px",
+          marginTop: "10px"
+        }}
+      >
+        {isLogin ? "Войти" : "Зарегистрироваться"}
+      </button>
+      
+      <button 
+        onClick={() => { setIsLogin(!isLogin); setServerError(""); setErrors({}); }} 
+        style={{ 
+          width: "100%", 
+          marginTop: "10px", 
+          padding: "10px", 
+          backgroundColor: "transparent", 
+          border: "none", 
+          color: "#2196F3", 
+          cursor: "pointer",
+          fontSize: "14px"
+        }}
+      >
+        {isLogin ? "Нет аккаунта? Зарегистрироваться" : "Уже есть аккаунт? Войти"}
+      </button>
     </div>
   );
+};
+
+const inputStyle = {
+  width: "100%",
+  padding: "10px",
+  marginBottom: "10px",
+  border: "1px solid #ccc",
+  borderRadius: "6px",
+  fontSize: "14px",
+  boxSizing: "border-box",
+  backgroundColor: "white",
+  color: "#333"
+};
+
+const errorStyle = {
+  color: "#f44336",
+  fontSize: "12px",
+  marginBottom: "10px",
+  marginTop: "-8px"
 };
